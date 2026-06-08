@@ -235,8 +235,13 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
                 e.printStackTrace();
                 if (configureResult != null) {
                     configureResult.error("onConnected error: " + e.getMessage(), null, null);
-                } else {
+                } else if (clientInterface != null) {
                     clientInterface.setServiceConnectionFailed(true);
+                } else {
+                    // VONO patch: the engine was already detached (clientInterface nulled in
+                    // onDetachedFromEngine) by the time this async MediaBrowser callback arrived.
+                    // There is no client left to notify; guarding prevents a fatal NPE. Logged, not swallowed.
+                    System.out.println("audio_service: onConnected callback after engine detach; no client to notify.");
                 }
             }
         }
@@ -251,8 +256,14 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
         public void onConnectionFailed() {
             if (configureResult != null) {
                 configureResult.error("Unable to bind to AudioService. Please ensure you have declared a <service> element as described in the README.", null, null);
-            } else {
+            } else if (clientInterface != null) {
                 clientInterface.setServiceConnectionFailed(true);
+            } else {
+                // VONO patch: the engine was already detached (clientInterface nulled in
+                // onDetachedFromEngine) by the time this async MediaBrowser connection-failure
+                // callback arrived. There is no client left to notify; guarding prevents a fatal
+                // NPE (Crashlytics C2). Logged, not swallowed.
+                System.out.println("audio_service: onConnectionFailed callback after engine detach; no client to notify.");
             }
         }
     };
